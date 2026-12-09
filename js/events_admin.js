@@ -589,9 +589,9 @@
     }
   }
 
-  function resolveBannerUrl(evt) {
+  function resolveBannerUrl(evt, { thumbnail = false } = {}) {
     try {
-      if (evt.bannerThumbUrl) return Promise.resolve(evt.bannerThumbUrl);
+      if (thumbnail && evt.bannerThumbUrl) return Promise.resolve(evt.bannerThumbUrl);
 
       const direct = evt.bannerUrl || (evt.banner && evt.banner.url);
       if (direct && typeof direct === "string") return Promise.resolve(direct);
@@ -606,12 +606,12 @@
             _bannerUrlCache.set(path, url);
             return url;
           })
-          .catch(() => null);
+          .catch(() => evt.bannerThumbUrl || null);
       }
     } catch (e) {
       console.warn("resolveBannerUrl error:", e);
     }
-    return Promise.resolve(null);
+    return Promise.resolve(evt.bannerThumbUrl || null);
   }
 
   if (f_bannerFile) {
@@ -798,6 +798,20 @@
     });
 
     const eventsById = new Map(filtered.map((event) => [event._id, event]));
+    containerList.querySelectorAll(".event-thumbnail").forEach(async (thumbnail) => {
+      const event = eventsById.get(thumbnail.dataset.id);
+      const url = await resolveBannerUrl(event, { thumbnail: true });
+      if (!url || !thumbnail.isConnected) return;
+
+      const img = new Image();
+      img.alt = "";
+      img.loading = "lazy";
+      img.addEventListener("error", () => img.remove(), { once: true });
+      img.addEventListener("load", () => thumbnail.replaceChildren(img), { once: true });
+      img.src = url;
+      thumbnail.append(img);
+    });
+
     containerList.querySelectorAll(".event-details").forEach((details) => {
       details.addEventListener("toggle", async () => {
         if (!details.open || details.dataset.bannerLoaded) return;
@@ -828,9 +842,12 @@
     return `
       <article class="event-card">
         <div class="event-columns">
-          <div class="event-title">
-            ${color ? `<span class="event-color" style="background-color:${esc(color)}" aria-hidden="true"></span>` : ""}
-            ${title}
+          <div class="event-identity">
+            <div class="event-thumbnail" data-id="${id}" aria-hidden="true"><i class="bi bi-image"></i></div>
+            <div class="event-title">
+              ${color ? `<span class="event-color" style="background-color:${esc(color)}" aria-hidden="true"></span>` : ""}
+              ${title}
+            </div>
           </div>
           <div class="event-meta">${esc(dateLine)}</div>
           <div class="event-meta">${esc(location || "No location")}</div>
