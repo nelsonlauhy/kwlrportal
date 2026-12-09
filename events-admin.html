@@ -17,20 +17,27 @@
 
   <style>
     .page-title { display:flex; align-items:center; gap:.5rem; }
-    .filter-control { height:38px; padding:.375rem .75rem; font-size:.95rem; line-height:1.5; border-radius:.5rem; }
-    .control-row { display:flex; align-items:center; gap:.5rem; flex-wrap:nowrap; }
-    #locationFilter { width:220px; }
-    #searchInput { width:240px; }
-
-    @media (max-width:576px){
-      .control-row{flex-wrap:wrap!important;}
-      #locationFilter,#searchInput{width:100%;flex:1 1 100%;}
-    }
-
-    .month-header { font-weight:700; font-size:1.1rem; margin:1.25rem 0 .5rem; color:#334155; }
-    .event-card { border:1px solid #e9ecef; border-radius:.75rem; padding:1rem; background:#fff; }
+    .event-filters { display:flex; flex-wrap:wrap; gap:.5rem; }
+    .event-filters input { flex:2 1 15rem; }
+    .event-filters select { flex:1 1 10rem; }
+    .event-columns { display:grid; grid-template-columns:minmax(0, 1.4fr) minmax(0, 1.15fr) minmax(0, 1fr) minmax(5.5rem, .65fr) 12rem; gap:.75rem; align-items:center; padding:.65rem 1rem; }
+    .event-list-header { background:#e9eef4; border-radius:.5rem; color:#475569; font-size:.875rem; font-weight:600; }
+    .event-card { border-bottom:1px solid #e2e8f0; background:#fff; overflow-wrap:anywhere; }
     .event-title { font-weight:700; }
-    .event-meta { color:#6c757d; font-size:.9rem; }
+    .event-meta { color:#526173; font-size:.875rem; }
+    .event-color { display:inline-block; width:.625rem; height:.625rem; border-radius:50%; margin-right:.25rem; }
+    .event-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.375rem; }
+    .event-actions .dropdown-toggle::after { display:none; }
+    .event-details { padding:0 1rem .65rem; }
+    .event-details summary { width:fit-content; color:#475569; font-size:.875rem; }
+    .event-description { white-space:pre-wrap; }
+    .event-banner { display:block; max-width:min(100%, 25rem); max-height:14rem; object-fit:contain; }
+    .month-header { padding:.75rem 1rem .375rem; color:#334155; margin:0; font-size:.95rem; font-weight:600; }
+    @media (max-width:991.98px) {
+      .event-list-header { display:none; }
+      .event-card .event-columns { grid-template-columns:minmax(0, 1fr); gap:.375rem; }
+      .event-actions { margin-top:.25rem; }
+    }
     .muted{ color:#94a3b8; }
     .form-hint { font-size:.85rem; color:#64748b; }
     .weekday-pill { user-select:none; }
@@ -48,54 +55,6 @@
     }
     .banner-box img { max-width: 100%; max-height: 100%; display: none; }
 
-    /* List thumbnails */
-    .event-row { display: flex; gap: 12px; align-items: flex-start; }
-    .event-thumb {
-      flex: 0 0 96px;
-      width: 96px;
-      height: 54px;
-      border-radius: .5rem;
-      object-fit: cover;
-      background: #f1f5f9;
-      border: 1px solid #e2e8f0;
-    }
-    .event-thumb-placeholder {
-      flex: 0 0 96px;
-      width: 96px;
-      height: 54px;
-      border-radius: .5rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #f8fafc;
-      color: #94a3b8;
-      border: 1px dashed #e2e8f0;
-      font-size: 1.25rem;
-    }
-
-    /* NEW: browse controls */
-    .view-mode-group .btn {
-      min-width: 120px;
-    }
-
-    .month-nav-wrap {
-      display: flex;
-      align-items: center;
-      gap: .5rem;
-      flex-wrap: wrap;
-    }
-
-    .month-label-box {
-      min-width: 180px;
-      text-align: center;
-      font-weight: 600;
-      padding: .45rem .85rem;
-      border: 1px solid #dee2e6;
-      border-radius: .5rem;
-      background: #fff;
-      color: #334155;
-    }
-
     .soft-toolbar {
       background: #f8fafc;
       border: 1px solid #e2e8f0;
@@ -103,27 +62,6 @@
       padding: .75rem;
     }
 
-    .mode-subtext {
-      font-size: .85rem;
-      color: #64748b;
-    }
-
-    @media (max-width: 768px) {
-      .top-filter-wrap {
-        flex-direction: column;
-        align-items: stretch !important;
-      }
-      .top-filter-left,
-      .top-filter-right {
-        width: 100%;
-      }
-      .month-nav-wrap {
-        justify-content: space-between;
-      }
-      .month-label-box {
-        flex: 1 1 auto;
-      }
-    }
   </style>
 </head>
 <body class="bg-light">
@@ -210,55 +148,37 @@
 
       <!-- NEW: view mode toolbar -->
       <div class="soft-toolbar mb-3">
-        <div class="d-flex align-items-center justify-content-between flex-wrap top-filter-wrap" style="gap:.75rem;">
-          <div class="top-filter-left d-flex align-items-center gap-3 flex-wrap">
-            <div>
-              <div class="small text-muted mb-1">View Mode</div>
-              <div class="btn-group view-mode-group" role="group" aria-label="View mode">
-                <button type="button" class="btn btn-primary btn-sm" id="btnModeUpcoming">Upcoming</button>
-                <button type="button" class="btn btn-outline-primary btn-sm" id="btnModeMonth">Browse Month</button>
-              </div>
-            </div>
-
-            <div id="monthNavWrap" class="d-none">
-              <div class="small text-muted mb-1">Month Navigation</div>
-              <div class="month-nav-wrap">
-                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnPrevMonth">
-                  <i class="bi bi-chevron-left"></i>
-                </button>
-                <div class="month-label-box" id="currentMonthLabel">April 2026</div>
-                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnNextMonth">
-                  <i class="bi bi-chevron-right"></i>
-                </button>
-                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnTodayMonth">
-                  Today
-                </button>
-              </div>
-            </div>
+        <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+          <div class="btn-group" role="group" aria-label="Event view">
+            <button type="button" class="btn btn-primary btn-sm" id="btnModeUpcoming" aria-pressed="true" aria-controls="eventsContainer">Upcoming</button>
+            <button type="button" class="btn btn-outline-primary btn-sm" id="btnModeMonth" aria-pressed="false" aria-controls="eventsContainer">Browse Month</button>
           </div>
-
-          <div class="top-filter-right text-end">
-            <div class="small fw-semibold text-muted" id="listLabel">Upcoming</div>
-            <div class="mode-subtext" id="modeSubtext">Showing upcoming events from today onward.</div>
+          <div id="monthNavWrap" class="d-none d-flex align-items-center flex-wrap gap-2" role="group" aria-label="Month navigation">
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnPrevMonth" aria-label="Previous month">
+              <i class="bi bi-chevron-left" aria-hidden="true"></i>
+            </button>
+            <span id="currentMonthLabel" class="small fw-semibold" aria-live="polite"></span>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnNextMonth" aria-label="Next month">
+              <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnTodayMonth">Today</button>
           </div>
         </div>
-      </div>
-
-      <!-- Filters -->
-      <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap" style="row-gap:.5rem;">
-        <div class="control-row">
-          <select id="locationFilter" class="form-select filter-control" aria-label="Filter by location">
+        <div class="event-filters">
+          <input id="searchInput" type="search" class="form-control" placeholder="Search title, location, description…" aria-label="Search events">
+          <select id="locationFilter" class="form-select" aria-label="Filter by location">
             <option value="ALL">All Locations</option>
           </select>
-          <input id="searchInput" class="form-control filter-control"
-                 placeholder="Search title, location, description…"
-                 aria-label="Search events" />
+          <select id="statusFilter" class="form-select" aria-label="Filter by status">
+            <option value="ALL">All Statuses</option>
+            <option value="draft">Draft</option>
+            <option value="published">Published</option>
+          </select>
         </div>
-        <div class="text-muted small" id="rangeSummary">Loading range…</div>
+        <div id="eventCount" class="text-muted small mt-2" role="status"></div>
       </div>
 
-      <!-- List container -->
-      <div id="eventsContainer" class="d-grid" style="gap:1rem;">
+      <div id="eventsContainer">
         <div class="text-center text-muted py-4">
           <div class="spinner-border spinner-border-sm me-2"></div> Loading events…
         </div>
@@ -717,117 +637,6 @@
     })();
   </script>
 
-  <!-- NEW: Month browse state bridge -->
-  <script>
-    (function () {
-      const els = {
-        btnModeUpcoming: document.getElementById('btnModeUpcoming'),
-        btnModeMonth: document.getElementById('btnModeMonth'),
-        monthNavWrap: document.getElementById('monthNavWrap'),
-        btnPrevMonth: document.getElementById('btnPrevMonth'),
-        btnNextMonth: document.getElementById('btnNextMonth'),
-        btnTodayMonth: document.getElementById('btnTodayMonth'),
-        currentMonthLabel: document.getElementById('currentMonthLabel'),
-        listLabel: document.getElementById('listLabel'),
-        modeSubtext: document.getElementById('modeSubtext'),
-        rangeSummary: document.getElementById('rangeSummary')
-      };
-
-      const state = {
-        mode: 'upcoming',
-        cursor: new Date()
-      };
-
-      function startOfMonth(d) {
-        return new Date(d.getFullYear(), d.getMonth(), 1, 0, 0, 0, 0);
-      }
-
-      function endOfMonthExclusive(d) {
-        return new Date(d.getFullYear(), d.getMonth() + 1, 1, 0, 0, 0, 0);
-      }
-
-      function formatMonthYear(d) {
-        return d.toLocaleDateString('en-CA', { month: 'long', year: 'numeric' });
-      }
-
-      function formatRangeText() {
-        if (state.mode === 'upcoming') {
-          els.rangeSummary.textContent = 'Showing events from today onward';
-          return;
-        }
-        const start = startOfMonth(state.cursor);
-        els.rangeSummary.textContent = `Showing events in ${formatMonthYear(start)}`;
-      }
-
-      function syncUI() {
-        const isUpcoming = state.mode === 'upcoming';
-
-        els.btnModeUpcoming.classList.toggle('btn-primary', isUpcoming);
-        els.btnModeUpcoming.classList.toggle('btn-outline-primary', !isUpcoming);
-
-        els.btnModeMonth.classList.toggle('btn-primary', !isUpcoming);
-        els.btnModeMonth.classList.toggle('btn-outline-primary', isUpcoming);
-
-        els.monthNavWrap.classList.toggle('d-none', isUpcoming);
-
-        if (isUpcoming) {
-          els.listLabel.textContent = 'Upcoming';
-          els.modeSubtext.textContent = 'Showing upcoming events from today onward.';
-        } else {
-          els.listLabel.textContent = `Browsing: ${formatMonthYear(state.cursor)}`;
-          els.modeSubtext.textContent = 'Browse any month to review previous or future events.';
-        }
-
-        els.currentMonthLabel.textContent = formatMonthYear(state.cursor);
-        formatRangeText();
-      }
-
-      function notifyChange() {
-        const detail = {
-          mode: state.mode,
-          monthStart: startOfMonth(state.cursor),
-          monthEndExclusive: endOfMonthExclusive(state.cursor)
-        };
-        window.dispatchEvent(new CustomEvent('kwlr:eventsAdminRangeChanged', { detail }));
-      }
-
-      function setMode(mode) {
-        state.mode = mode;
-        syncUI();
-        notifyChange();
-      }
-
-      function shiftMonth(offset) {
-        state.cursor = new Date(state.cursor.getFullYear(), state.cursor.getMonth() + offset, 1);
-        syncUI();
-        notifyChange();
-      }
-
-      els.btnModeUpcoming?.addEventListener('click', () => setMode('upcoming'));
-      els.btnModeMonth?.addEventListener('click', () => setMode('month'));
-      els.btnPrevMonth?.addEventListener('click', () => shiftMonth(-1));
-      els.btnNextMonth?.addEventListener('click', () => shiftMonth(1));
-      els.btnTodayMonth?.addEventListener('click', () => {
-        state.cursor = new Date();
-        syncUI();
-        notifyChange();
-      });
-
-      window.KWLR = window.KWLR || {};
-      window.KWLR.eventsAdminViewState = {
-        getMode: () => state.mode,
-        getMonthStart: () => startOfMonth(state.cursor),
-        getMonthEndExclusive: () => endOfMonthExclusive(state.cursor),
-        refreshUI: syncUI
-      };
-
-      syncUI();
-
-      window.addEventListener('DOMContentLoaded', () => {
-        notifyChange();
-      });
-    })();
-  </script>
 
   <script src="/js/events_admin_locations_vA.js" defer></script>
   <script src="./js/events_admin.js" defer></script>

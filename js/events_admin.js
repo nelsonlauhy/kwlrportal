@@ -2,11 +2,11 @@
 // Full replacement version with:
 // - Browse Month support
 // - Upcoming mode support
-// - Locations / search filters
+// - Location, status, and search filters
 // - New Location create-on-demand
 // - Banner preview/upload/remove
 // - Recurrence create
-// - Edit / Delete / Copy Link / Registration proxy
+// - Compact event list with edit, sharing, and registration actions
 // - Backward compatibility with existing schema where possible
 
 (function () {
@@ -20,12 +20,11 @@
   const containerList = document.getElementById("eventsContainer");
   const locationFilter = document.getElementById("locationFilter");
   const searchInput = document.getElementById("searchInput");
-  const listLabel = document.getElementById("listLabel");
+  const statusFilter = document.getElementById("statusFilter");
+  const eventCount = document.getElementById("eventCount");
   const btnNew = document.getElementById("btnNew");
 
-  // New browse controls
-  const rangeSummary = document.getElementById("rangeSummary");
-  const modeSubtext = document.getElementById("modeSubtext");
+  // Browse controls
   const btnModeUpcoming = document.getElementById("btnModeUpcoming");
   const btnModeMonth = document.getElementById("btnModeMonth");
   const btnPrevMonth = document.getElementById("btnPrevMonth");
@@ -111,6 +110,7 @@
   // ---------- State ----------
   let resources = [];
   let allEvents = [];
+  let eventsReady = false;
   let filtered = [];
   let editingId = null;
   let pendingDeleteId = null;
@@ -153,11 +153,18 @@
     return isNaN(d.getTime()) ? null : d;
   }
 
-  function fmtDateTime(d) {
-    if (!d) return "";
-    const pad = (n) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const eventDateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+  const eventTimeFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+
+  function formatEventRange(start, end) {
+    const from = `${eventDateFormat.format(start)}, ${eventTimeFormat.format(start)}`;
+    if (!end) return from;
+    const endTime = eventTimeFormat.format(end);
+    const sameDay = start.toDateString() === end.toDateString();
+    const to = sameDay ? endTime : `${eventDateFormat.format(end)}, ${endTime}`;
+    return `${from} – ${to}`;
   }
+
 
   function inputValueFromDate(d) {
     if (!d) return "";
@@ -234,10 +241,12 @@
     const isUpcoming = currentViewMode === "upcoming";
 
     if (btnModeUpcoming) {
+      btnModeUpcoming.setAttribute("aria-pressed", String(isUpcoming));
       btnModeUpcoming.classList.toggle("btn-primary", isUpcoming);
       btnModeUpcoming.classList.toggle("btn-outline-primary", !isUpcoming);
     }
     if (btnModeMonth) {
+      btnModeMonth.setAttribute("aria-pressed", String(!isUpcoming));
       btnModeMonth.classList.toggle("btn-primary", !isUpcoming);
       btnModeMonth.classList.toggle("btn-outline-primary", isUpcoming);
     }
@@ -246,19 +255,6 @@
     }
     if (currentMonthLabel) {
       currentMonthLabel.textContent = formatMonthYear(currentMonthCursor);
-    }
-    if (listLabel) {
-      listLabel.textContent = isUpcoming ? "Upcoming" : `Browsing: ${formatMonthYear(currentMonthCursor)}`;
-    }
-    if (modeSubtext) {
-      modeSubtext.textContent = isUpcoming
-        ? "Showing upcoming events from today onward."
-        : "Browse any month to review previous or future events.";
-    }
-    if (rangeSummary) {
-      rangeSummary.textContent = isUpcoming
-        ? "Showing events from today onward"
-        : `Showing events in ${formatMonthYear(currentMonthCursor)}`;
     }
   }
 
@@ -708,8 +704,12 @@
   }
 
   function applyFilter() {
+    refreshViewModeUI();
+    if (!eventsReady) return;
+
     const q = (searchInput?.value || "").toLowerCase().trim();
     const locSel = locationFilter?.value || "ALL";
+    const status = statusFilter?.value || "ALL";
 
     const today = startOfToday();
     const monthStart = getMonthStart(currentMonthCursor);
@@ -717,7 +717,7 @@
 
     filtered = allEvents.filter((ev) => {
       const evStart = toDate(ev.start);
-      if (!evStart) return false;
+      if (!evStart || (status !== "ALL" && ev.status !== status)) return false;
 
       // view mode filter
       if (currentViewMode === "upcoming") {
@@ -751,118 +751,12 @@
       return true;
     });
 
-    refreshViewModeUI();
     renderList();
   }
 
   // ---------- Render ----------
-  function shareAreaHTML(eid) {
-    const url = publicEventUrl(eid);
-    return `
-      <div class="d-flex align-items-center gap-2 flex-wrap">
-        <span class="small text-muted">Event Detail Page</span>
-        <a href="${esc(url)}" target="_blank" rel="noopener" class="small link-primary text-decoration-underline">
-          ${esc(url)}
-        </a>
-        <button type="button"
-                class="btn btn-light btn-sm p-1"
-                data-action="copy-link" data-id="${esc(eid)}"
-                data-bs-toggle="tooltip" data-bs-title="Copy public link" aria-label="Copy link">
-          <i class="bi bi-clipboard"></i>
-        </button>
-      </div>
-    `;
-  }
-
-  function renderEventRow(e) {
-    const s = toDate(e.start);
-    const ee = toDate(e.end);
-    const dateLine = `${fmtDateTime(s)} – ${fmtDateTime(ee)}`;
-
-    const remaining = typeof e.remaining === "number" ? e.remaining : null;
-    const capacity = typeof e.capacity === "number" ? e.capacity : null;
-    const remainTxt =
-      remaining != null && capacity != null ? `${remaining}/${capacity} left` : remaining != null ? `${remaining} left` : "";
-
-    const colorHex = e.color ? normalizeHex(e.color) : null;
-    const colorBadge = colorHex
-      ? `<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${esc(colorHex)};border:1px solid #cbd5e1;vertical-align:middle;margin-right:.4rem;"></span>`
-      : "";
-
-    const thumb = `
-      <div class="event-thumb-placeholder" id="thumb-${esc(e._id)}" aria-label="No banner">
-        <i class="bi bi-image"></i>
-      </div>`;
-
-    const proxyId = `regbtn-${esc(e._id)}`;
-
-    const actions = `
-      <div class="mt-2 d-flex align-items-center gap-2 flex-wrap">
-        ${remainTxt ? `<div class="small text-muted me-1">${esc(remainTxt)}</div>` : ""}
-        <div class="d-flex align-items-center gap-1">
-          <button id="${proxyId}"
-                  type="button"
-                  class="d-none"
-                  data-bs-toggle="modal" data-bs-target="#regListModal"
-                  data-id="${esc(e._id)}" data-eid="${esc(e._id)}"
-                  data-title="${esc(e.title || "")}"
-                  data-start="${esc(s ? s.toISOString() : "")}"
-                  data-end="${esc(ee ? ee.toISOString() : "")}"
-                  data-branch=""
-                  data-resource="${esc(e.resourceName || "")}"></button>
-
-          <button class="btn btn-light btn-sm p-1"
-                  data-action="registrations" data-proxy="${proxyId}"
-                  data-bs-toggle="tooltip" data-bs-title="Registrations" aria-label="Registrations">
-            <i class="bi bi-people"></i>
-          </button>
-
-          <button class="btn btn-light btn-sm p-1"
-                  data-action="edit" data-id="${esc(e._id)}"
-                  data-bs-toggle="tooltip" data-bs-title="Edit" aria-label="Edit">
-            <i class="bi bi-pencil-square"></i>
-          </button>
-
-          <button class="btn btn-light btn-sm p-1 text-danger"
-                  data-action="delete" data-id="${esc(e._id)}"
-                  data-bs-toggle="tooltip" data-bs-title="Delete" aria-label="Delete">
-            <i class="bi bi-trash"></i>
-          </button>
-        </div>
-      </div>`;
-
-    const share = `
-      <div class="mt-2">
-        ${shareAreaHTML(e._id)}
-      </div>`;
-
-    const body = `
-      <div class="flex-grow-1">
-        <div class="event-title">${esc(e.title || "Untitled Event")}</div>
-        <div class="event-meta mt-1">
-          <span class="me-2"><i class="bi bi-clock"></i> ${esc(dateLine)}</span>
-          ${colorBadge}
-          ${e.resourceName ? `<span class="badge badge-room me-2"><i class="bi bi-geo-alt me-1"></i>${esc(e.resourceName)}</span>` : ""}
-          <span class="badge text-bg-light border">${esc(e.status || "")}</span>
-          <span class="badge text-bg-light border">${esc(e.visibility || "")}</span>
-        </div>
-        ${e.description ? `<div class="mt-2 text-secondary">${esc(e.description)}</div>` : ""}
-        ${actions}
-        ${share}
-      </div>`;
-
-    return `
-      <div class="event-card">
-        <div class="event-row">
-          ${thumb}
-          ${body}
-        </div>
-      </div>`;
-  }
-
   function renderList() {
-    if (!containerList) return;
-
+    eventCount.textContent = filtered.length === 1 ? "1 event" : `${filtered.length} events`;
     if (!filtered.length) {
       containerList.innerHTML = `
         <div class="text-center text-muted py-5">
@@ -870,38 +764,31 @@
         </div>`;
       return;
     }
-
     const groups = {};
     for (const e of filtered) {
       const d = toDate(e.start);
       if (!d) continue;
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-      (groups[key] ||= {
-        label: d.toLocaleString(undefined, { month: "long", year: "numeric" }),
-        events: [],
-      }).events.push(e);
+      (groups[key] ||= { label: d.toLocaleString(undefined, { month: "long", year: "numeric" }), events: [] }).events.push(
+        e
+      );
     }
-
-    const parts = [];
-    Object.keys(groups)
-      .sort()
-      .forEach((key) => {
-        const g = groups[key];
-        parts.push(`<div class="month-header">${esc(g.label)}</div>`);
-        for (const e of g.events) parts.push(renderEventRow(e));
-      });
-
+    const parts = [`<div class="event-columns event-list-header" aria-hidden="true">
+      <span>Event</span><span>Date &amp; time</span><span>Location</span><span>Status</span><span>Actions</span>
+    </div>`];
+    for (const group of Object.values(groups)) {
+      parts.push(`<h4 class="month-header">${esc(group.label)}</h4>`);
+      for (const event of group.events) parts.push(renderEventRow(event));
+    }
     containerList.innerHTML = parts.join("");
 
     // wire actions
     containerList.querySelectorAll("[data-action='edit']").forEach((btn) => {
       btn.addEventListener("click", () => openEdit(btn.getAttribute("data-id")));
     });
-
     containerList.querySelectorAll("[data-action='delete']").forEach((btn) => {
       btn.addEventListener("click", () => openDelete(btn.getAttribute("data-id")));
     });
-
     containerList.querySelectorAll("[data-action='copy-link']").forEach((btn) => {
       btn.addEventListener("click", () => {
         const id = btn.getAttribute("data-id");
@@ -910,32 +797,67 @@
       });
     });
 
-    containerList.querySelectorAll("[data-action='registrations']").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const proxyId = btn.getAttribute("data-proxy");
-        if (!proxyId) return;
-        const proxyBtn = document.getElementById(proxyId);
-        if (proxyBtn) proxyBtn.click();
+    const eventsById = new Map(filtered.map((event) => [event._id, event]));
+    containerList.querySelectorAll(".event-details").forEach((details) => {
+      details.addEventListener("toggle", async () => {
+        if (!details.open || details.dataset.bannerLoaded) return;
+        details.dataset.bannerLoaded = "true";
+        const url = await resolveBannerUrl(eventsById.get(details.dataset.id));
+        if (!url || !details.isConnected) return;
+        const img = new Image();
+        img.className = "event-banner rounded mt-2";
+        img.alt = "Event banner";
+        img.src = url;
+        details.append(img);
       });
     });
+  }
 
-    containerList.querySelectorAll("[data-bs-toggle='tooltip']").forEach((el) => new bootstrap.Tooltip(el));
+  function renderEventRow(e) {
+    const id = esc(e._id);
+    const title = esc(e.title || "Untitled Event");
+    const dateLine = formatEventRange(toDate(e.start), toDate(e.end));
+    const location = e.resourceName;
+    const remaining = typeof e.remaining === "number" ? e.remaining : null;
+    const capacity = typeof e.capacity === "number" ? e.capacity : null;
+    const availability = capacity == null ? remaining : `${remaining}/${capacity}`;
+    const color = e.color ? normalizeHex(e.color) : null;
+    const status = e.status || "Unknown";
+    const statusClass = status === "published" ? "text-bg-success" : "text-bg-light border";
 
-    filtered.forEach((e) => {
-      resolveBannerUrl(e).then((url) => {
-        const mount = document.getElementById(`thumb-${e._id}`);
-        if (!mount) return;
-        if (url) {
-          const img = new Image();
-          img.className = "event-thumb";
-          img.alt = "Banner";
-          img.loading = "lazy";
-          img.src = url;
-          mount.replaceWith(img);
-          img.id = `thumb-${e._id}`;
-        }
-      });
-    });
+    return `
+      <article class="event-card">
+        <div class="event-columns">
+          <div class="event-title">
+            ${color ? `<span class="event-color" style="background-color:${esc(color)}" aria-hidden="true"></span>` : ""}
+            ${title}
+          </div>
+          <div class="event-meta">${esc(dateLine)}</div>
+          <div class="event-meta">${esc(location || "No location")}</div>
+          <div>
+            <span class="badge text-capitalize ${statusClass}">${esc(status)}</span>
+            ${e.visibility ? `<div class="event-meta text-capitalize">${esc(e.visibility)}</div>` : ""}
+            ${remaining == null ? "" : `<div class="event-meta">${availability} left</div>`}
+          </div>
+          <div class="event-actions">
+            <button type="button" class="btn btn-outline-secondary btn-sm" data-action="edit" data-id="${id}" aria-label="Edit ${title}">Edit</button>
+            <div data-registrations></div>
+            <div class="dropdown">
+              <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More actions for ${title}">⋯</button>
+              <ul class="dropdown-menu dropdown-menu-end">
+                <li><a class="dropdown-item" href="${esc(publicEventUrl(e._id))}" target="_blank" rel="noopener">Open public page</a></li>
+                <li><button type="button" class="dropdown-item" data-action="copy-link" data-id="${id}">Copy public link</button></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><button type="button" class="dropdown-item text-danger" data-action="delete" data-id="${id}">Delete event</button></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        <details class="event-details" data-id="${id}">
+          <summary>Details<span class="visually-hidden"> for ${title}</span></summary>
+          <div class="event-description mt-2">${esc(e.description || "No description")}</div>
+        </details>
+      </article>`;
   }
 
   // ---------- Load ----------
@@ -980,9 +902,12 @@
         .onSnapshot(
           (snap) => {
             allEvents = snap.docs.map((d) => ({ _id: d.id, ...d.data() }));
+            eventsReady = true;
             applyFilter();
           },
           (err) => {
+            eventsReady = false;
+            eventCount.textContent = "";
             console.error("events listener error:", err);
             if (containerList) {
               containerList.innerHTML = `<div class="text-danger py-4 text-center">Failed to load events.</div>`;
@@ -1534,6 +1459,7 @@
 
   // ---------- Top filter events ----------
   locationFilter?.addEventListener("change", applyFilter);
+  statusFilter?.addEventListener("change", applyFilter);
   searchInput?.addEventListener("input", () => {
     clearTimeout(searchInput._t);
     searchInput._t = setTimeout(applyFilter, 120);

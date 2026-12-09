@@ -30,13 +30,15 @@
       const id = extractEventId(card);
       if (!id) return;
 
-      const right = card.querySelector(".text-end") || card; // fallback: append to card
+      const right = card.querySelector("[data-registrations], .text-end") || card;
       if (right.querySelector(".btn-view-reg")) return; // already added
 
       const btn = document.createElement("button");
-      btn.className = "btn btn-outline-primary btn-sm me-1 btn-view-reg";
+      btn.className = "btn btn-outline-primary btn-sm btn-view-reg";
       btn.type = "button";
       btn.dataset.id = id;
+      const title = card.querySelector(".event-title")?.textContent.trim();
+      if (title) btn.setAttribute("aria-label", `Registrations for ${title}`);
       btn.innerHTML = `<i class="bi bi-people me-1"></i>Registrations`;
       btn.addEventListener("click", () => openRegistrations(card, id));
 
@@ -55,7 +57,10 @@
 
   async function openRegistrations(card, eventId) {
     const title = (card.querySelector(".event-title")?.textContent || "").trim();
-    const meta  = (card.querySelector(".event-meta")?.textContent || "").trim();
+    const fields = card.querySelectorAll(".event-columns > .event-meta");
+    const meta = fields.length
+      ? Array.from(fields, (field) => field.textContent.trim()).filter(Boolean).join(" · ")
+      : (card.querySelector(".event-meta")?.textContent || "").trim();
 
     regEventTitle.textContent = title || eventId;
     regEventMeta.textContent  = meta;
