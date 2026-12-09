@@ -16,6 +16,15 @@
   <link href="./css/styles.css" rel="stylesheet">
 
   <style>
+    @media (min-height: 30rem) {
+      body { display:flex; flex-direction:column; height:100vh; height:100dvh; }
+      #appNav { flex-shrink:0; }
+      #appWrap, #appWrap > main { display:flex; flex-direction:column; flex:1 1 auto; min-height:0; }
+      #appWrap > main > :not(.event-list-scroll) { flex-shrink:0; }
+      .event-list-scroll { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior-y:contain; scrollbar-gutter:stable; }
+      .event-list-header { position:sticky; top:0; z-index:1; }
+    }
+    .event-list-scroll:focus-visible { outline:2px solid var(--bs-primary); outline-offset:2px; }
     .page-title { display:flex; align-items:center; gap:.5rem; }
     .event-filters { display:flex; flex-wrap:wrap; gap:.5rem; }
     .event-filters input { flex:2 1 15rem; }
@@ -182,9 +191,11 @@
         <div id="eventCount" class="text-muted small mt-2" role="status"></div>
       </div>
 
-      <div id="eventsContainer">
-        <div class="text-center text-muted py-4">
-          <div class="spinner-border spinner-border-sm me-2"></div> Loading events…
+      <div class="event-list-scroll" role="region" aria-label="Event list" tabindex="0">
+        <div id="eventsContainer">
+          <div class="text-center text-muted py-4">
+            <div class="spinner-border spinner-border-sm me-2"></div> Loading events…
+          </div>
         </div>
       </div>
     </main>

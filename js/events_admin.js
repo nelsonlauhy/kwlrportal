@@ -756,6 +756,9 @@
 
   // ---------- Render ----------
   function renderList() {
+    containerList.querySelectorAll("[data-bs-toggle='dropdown']").forEach((button) => {
+      bootstrap.Dropdown.getInstance(button)?.dispose();
+    });
     eventCount.textContent = filtered.length === 1 ? "1 event" : `${filtered.length} events`;
     if (!filtered.length) {
       containerList.innerHTML = `
@@ -781,6 +784,11 @@
       for (const event of group.events) parts.push(renderEventRow(event));
     }
     containerList.innerHTML = parts.join("");
+    containerList.querySelectorAll("[data-bs-toggle='dropdown']").forEach((button) => {
+      bootstrap.Dropdown.getOrCreateInstance(button, {
+        popperConfig: (config) => ({ ...config, strategy: "fixed" }),
+      });
+    });
 
     // wire actions
     containerList.querySelectorAll("[data-action='edit']").forEach((btn) => {
