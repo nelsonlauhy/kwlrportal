@@ -29,7 +29,9 @@
     .event-filters { display:flex; flex-wrap:wrap; gap:.5rem; }
     .event-filters input { flex:2 1 15rem; }
     .event-filters select { flex:1 1 10rem; }
-    .event-columns { display:grid; grid-template-columns:minmax(0, 1.4fr) minmax(0, 1.15fr) minmax(0, 1fr) minmax(5.5rem, .65fr) 12rem; gap:.75rem; align-items:center; padding:.65rem 1rem; }
+    .event-columns { display:grid; grid-template-columns:minmax(0, 1.4fr) minmax(0, 1.15fr) minmax(0, 1fr) minmax(5.5rem, .65fr) 6rem 12rem; gap:.75rem; align-items:center; padding:.65rem 1rem; }
+    .event-qr { display:grid; justify-items:center; justify-self:start; padding:0; font-size:.875rem; }
+    .event-qr canvas { width:6rem; height:6rem; image-rendering:pixelated; }
     .event-list-header { background:#e9eef4; border-radius:.5rem; color:#475569; font-size:.875rem; font-weight:600; }
     .event-card { border-bottom:1px solid #e2e8f0; background:#fff; overflow-wrap:anywhere; }
     .event-identity { display:flex; align-items:center; gap:.625rem; min-width:0; }
@@ -654,6 +656,7 @@
 
 
   <script src="/js/events_admin_locations_vA.js" defer></script>
+  <script src="./js/qrcode-generator.js" defer></script>
   <script src="./js/events_admin.js" defer></script>
   <script src="./js/events_admin_regs.js" defer></script>
 

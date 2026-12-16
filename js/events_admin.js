@@ -755,7 +755,35 @@
   }
 
   // ---------- Render ----------
+  function drawEventQr(canvas) {
+    const qr = qrcode(0, "M");
+    qr.addData(publicEventUrl(canvas.dataset.id));
+    qr.make();
+    const cells = qr.getModuleCount();
+    const scale = 20;
+    // Keep four white modules on every side for scanners.
+    canvas.width = canvas.height = (cells + 8) * scale;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "black";
+    for (let row = 0; row < cells; row++) {
+      for (let col = 0; col < cells; col++) {
+        if (qr.isDark(row, col)) ctx.fillRect((col + 4) * scale, (row + 4) * scale, scale, scale);
+      }
+    }
+  }
+
+  const qrObserver = new IntersectionObserver((entries, observer) => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting || !target.isConnected) continue;
+      observer.unobserve(target);
+      drawEventQr(target);
+    }
+  }, { rootMargin: "200px" });
+
   function renderList() {
+    qrObserver.disconnect();
     containerList.querySelectorAll("[data-bs-toggle='dropdown']").forEach((button) => {
       bootstrap.Dropdown.getInstance(button)?.dispose();
     });
@@ -777,7 +805,7 @@
       );
     }
     const parts = [`<div class="event-columns event-list-header" aria-hidden="true">
-      <span>Event</span><span>Date &amp; time</span><span>Location</span><span>Status</span><span>Actions</span>
+      <span>Event</span><span>Date &amp; time</span><span>Location</span><span>Status</span><span class="text-center">QR code</span><span>Actions</span>
     </div>`];
     for (const group of Object.values(groups)) {
       parts.push(`<h4 class="month-header">${esc(group.label)}</h4>`);
@@ -791,6 +819,17 @@
     });
 
     // wire actions
+    containerList.querySelectorAll(".event-qr").forEach((button) => {
+      const canvas = button.querySelector("canvas");
+      qrObserver.observe(canvas);
+      button.addEventListener("click", () => {
+        if (!canvas.width) drawEventQr(canvas);
+        const link = document.createElement("a");
+        link.download = `event-${canvas.dataset.id}-qr.png`;
+        link.href = canvas.toDataURL("image/png");
+        link.click();
+      });
+    });
     containerList.querySelectorAll("[data-action='edit']").forEach((btn) => {
       btn.addEventListener("click", () => openEdit(btn.getAttribute("data-id")));
     });
@@ -864,6 +903,10 @@
             ${e.visibility ? `<div class="event-meta text-capitalize">${esc(e.visibility)}</div>` : ""}
             ${remaining == null ? "" : `<div class="event-meta">${availability} left</div>`}
           </div>
+          <button type="button" class="event-qr btn btn-link" aria-label="Download QR code for ${title}">
+            <canvas width="0" height="0" data-id="${id}" aria-hidden="true"></canvas>
+            Download
+          </button>
           <div class="event-actions">
             <button type="button" class="btn btn-outline-secondary btn-sm" data-action="edit" data-id="${id}" aria-label="Edit ${title}">Edit</button>
             <div data-registrations></div>
